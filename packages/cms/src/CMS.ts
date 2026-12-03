@@ -1148,7 +1148,10 @@ export class CMS {
     const baseStyles = this.buildStylesContext(area, settingsObj);
     const t = await this.buildTranslationGlobals(effectiveLocale, siteDefaultLocale);
 
-    const localizedRecordData = this.mergeRecordLocaleContent(matchedRecord, effectiveLocale, siteDefaultLocale, matchedCollection.schema);
+    const localizedRecordData = this.expandImageProps(
+      this.mergeRecordLocaleContent(matchedRecord, effectiveLocale, siteDefaultLocale, matchedCollection.schema),
+      matchedCollection.schema,
+    );
     const resolvedRecordData = await this.resolveRelationFields(
       localizedRecordData,
       matchedCollection.schema,
@@ -1359,7 +1362,10 @@ export class CMS {
     const defaultLocale = (ctx.site?.default_locale as string) || "";
     const hasDetail = collection.hasDetailPage !== false;
     const recordContexts = await Promise.all(records.map(async (r) => {
-      const localizedData = this.mergeRecordLocaleContent(r, locale, defaultLocale, collection.schema);
+      const localizedData = this.expandImageProps(
+        this.mergeRecordLocaleContent(r, locale, defaultLocale, collection.schema),
+        collection.schema,
+      );
       const resolvedData = await this.resolveRelationFields(localizedData, collection.schema, ctx, nextChain);
       if (!hasDetail) return { id: r.id, ...resolvedData };
       const computed = this.buildRecordComputedFields(r, collection, siteNameForPattern, locale);
@@ -1450,9 +1456,15 @@ export class CMS {
         const locale = (ctx.site?.locale as string) || "";
         const defaultLocale = (ctx.site?.default_locale as string) || "";
         result[field.key] = linkedRecords.map((r) => {
-          const localizedData = this.mergeRecordLocaleContent(r, locale, defaultLocale, targetCollection.schema);
+          const localizedData = this.expandImageProps(
+            this.mergeRecordLocaleContent(r, locale, defaultLocale, targetCollection.schema),
+            targetCollection.schema,
+          );
           const projected: Record<string, unknown> = { id: r.id };
-          for (const key of exposedKeys) projected[key] = localizedData[key];
+          for (const key of exposedKeys) {
+            projected[key] = localizedData[key];
+            if (`${key}_alt` in localizedData) projected[`${key}_alt`] = localizedData[`${key}_alt`];
+          }
           if (hasDetail) {
             const computed = this.buildRecordComputedFields(r, targetCollection, siteName, locale);
             projected.slug = computed.slug;
